@@ -14,6 +14,7 @@
 //   TLS             기본 on. 자체 서명 인증서로 https 를 제공합니다. off 로 두면 http
 //   CERT_DIR        인증서 보관 위치, 기본 server/certs
 //   TLS_HOSTS       인증서에 추가로 넣을 IP/호스트명 (쉼표 구분)
+//   TLS_CA_DIR      여러 서비스가 같이 쓰는 루트 인증서 폴더 (ca.key·ca.crt·hosts.txt)
 
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
@@ -190,7 +191,7 @@ const EXT = {
 };
 
 const tls = USE_TLS
-  ? await prepareTls(CERT_DIR, { extraHosts: process.env.TLS_HOSTS || "" })
+  ? await prepareTls(CERT_DIR, { extraHosts: process.env.TLS_HOSTS || "", caDir: process.env.TLS_CA_DIR || "" })
   : null;
 
 const SCHEME = tls ? "https" : "http";

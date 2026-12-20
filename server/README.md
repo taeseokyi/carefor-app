@@ -172,6 +172,7 @@ cloudflared tunnel --url http://localhost:8787
 | `TLS` | `on` | 자체 서명 인증서로 https 제공. 터널을 쓸 때는 `off` |
 | `CERT_DIR` | `server/certs` | 인증서 보관 위치. 개인 키가 들어 있으므로 커밋되지 않습니다 |
 | `TLS_HOSTS` | (자동) | 인증서에 더 넣을 IP·호스트명. 쉼표 구분 |
+| `TLS_CA_DIR` | (없음) | 여러 서비스가 같이 쓰는 루트 인증서 폴더. `ca.key`·`ca.crt` 를 여기서 읽고 `hosts.txt` 의 주소도 인증서에 넣습니다 |
 
 ## 파일
 

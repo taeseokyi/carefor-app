@@ -3,6 +3,10 @@
 //   certs/ca.key, ca.crt     한 번 만들어 두는 루트 인증서 (폰에 설치)
 //   certs/server.key, .crt   서버가 뜰 때마다 현재 IP 로 다시 발급
 //
+// 여러 서비스가 루트 인증서 하나를 같이 쓸 때는 TLS_CA_DIR 로 그 폴더를 가리킵니다.
+// 그러면 ca.key/ca.crt 는 그 폴더 것을 쓰고(없으면 새로 만들지 않고 멈춤),
+// 그 폴더의 hosts.txt (한 줄에 주소 하나, # 은 주석) 도 인증서에 넣습니다.
+//
 // 폰은 루트 인증서(ca.crt)만 신뢰하면 되므로, 노트북 IP 가 바뀌어도
 // 서버 인증서만 새로 찍히고 폰 쪽은 손댈 것이 없습니다.
 
@@ -81,10 +85,12 @@ export async function collectHosts(extra = "") {
   return { ips: [...ips], dns: [...dns] };
 }
 
-async function ensureCa(dir) {
+async function ensureCa(dir, { shared = false } = {}) {
   const key = join(dir, "ca.key");
   const crt = join(dir, "ca.crt");
   if (!(await exists(key)) || !(await exists(crt))) {
+    // 같이 쓰는 CA 가 안 보일 때 새로 만들면 기기들이 믿는 CA 와 달라지므로 멈춥니다.
+    if (shared) throw new Error(`TLS_CA_DIR 에 ca.key·ca.crt 가 없습니다: ${dir}`);
     await openssl([
       "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
       "-nodes", "-days", "3650", "-sha256",
@@ -128,10 +134,13 @@ async function issueServerCert(dir, ca, hosts) {
 }
 
 // 서버가 쓸 key/cert 와 폰에 나눠 줄 CA 를 돌려 줍니다.
-export async function prepareTls(dir, { extraHosts = "" } = {}) {
+export async function prepareTls(dir, { extraHosts = "", caDir = "" } = {}) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  const ca = await ensureCa(dir);
-  const hosts = await collectHosts(extraHosts);
+  const ca = await ensureCa(caDir || dir, { shared: Boolean(caDir) });
+  const sharedHosts = caDir
+    ? (await readFile(join(caDir, "hosts.txt"), "utf8").catch(() => "")).replace(/#.*$/gm, "")
+    : "";
+  const hosts = await collectHosts(`${extraHosts} ${sharedHosts}`);
   const leaf = await issueServerCert(dir, ca, hosts);
   return {
     key: await readFile(leaf.key),
